@@ -1,0 +1,49 @@
+# ILI (national_illness) -- DiSTeL and the variants of the ablation study.
+#
+# Protocol: multi-step (LTSF) forecasting of the contiguous block
+# t+1 .. t+pred_len with pred_len in {24, 36, 48, 60}, the window grid of the
+# literature for this weekly, 966-step series. Chronological 70/10/20 split of
+# Autoformer's Dataset_Custom (676 / 97 / 193 weeks), z-score scaling fitted on
+# the training block -- see data/data_loader.py.
+#
+# Every row shares the look-back, batch size, learning rate, epoch budget and
+# early-stopping patience, so differences come from the architecture alone.
+#
+# Usage:  python run.py --config configs/ILI.yaml
+
+benchmark: ILI                  # 7 channels, weekly (2002-2020)
+
+pred_lens: [24, 36, 48, 60]
+seeds: [42, 1983, 2024, 1995, 2012]
+
+defaults:
+  seq_len: 104                  # look-back L (104 weeks = 2 years)
+  kernel_size: 25               # moving-average kernel of the trend branch
+  period: 26                    # block length n of the STD decomposition
+  batch_size: 32
+  lr: 0.01                      # Adam
+  epochs: 20
+  early_stopping_patience: 10   # on the validation MSE loss
+  lradj: cosine                 # cosine-annealed lr, see utils/lr_schedules.py
+  lr_min: 0.0
+  warmup_epochs: 0
+
+models:
+  # ---- the proposed model --------------------------------------------------
+  DiSTeL:
+    scale: geomean              # phi(D) = geometric mean of the block dispersions
+
+  # ---- ablation group 1: the scale functional phi ---------------------------
+  DiSTeL_mean: {}               # phi = arithmetic mean
+  DiSTeL_ewma2: {}              # phi = EWMA, lambda = 0.2
+  DiSTeL_ewma5: {}              # phi = EWMA, lambda = 0.5
+  DiSTeL_last: {}               # phi = D_K, the last block
+
+  # ---- ablation group 2: the architecture -----------------------------------
+  DiSTeL_nolevel: {}            # no level correction on the trend head
+  Backbone: {}                  # no dispersion-scaled branch
+  DiSTeL_cap: {}                # capacity-matched control, Linear_S(X - T)
+  DLinear:                      # neither level correction nor branch
+    lradj: type1                # halve the lr every epoch -- the DLinear
+                                # reference schedule, with which the DLinear
+                                # results of the paper were obtained

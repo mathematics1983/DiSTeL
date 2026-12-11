@@ -1,0 +1,6 @@
+torch>=1.12
+numpy>=1.23
+pandas>=1.5
+pyyaml>=6.0
+# optional: only for `python run.py --plot N`
+matplotlib>=3.5
